@@ -1,0 +1,1236 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidToken(token) {
+      return token is string && token.size() >= 16 && token.size() <= 128 && token.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function userHasRole(roleName) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == roleName;
+    }
+
+    function isVerifiedDriverForPartner(partnerId) {
+      return userHasRole('driver')
+        && exists(/databases/$(database)/documents/driverProfiles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/driverProfiles/$(request.auth.uid)).data.verified == true
+        && get(/databases/$(database)/documents/driverProfiles/$(request.auth.uid)).data.partnerId == partnerId;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'role', 'neighborhood', 'mobilityFocus',
+          'onboardingComplete', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'role', 'neighborhood', 'mobilityFocus',
+          'onboardingComplete', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.role is string && data.role in ['rider', 'caregiver', 'driver', 'employer', 'hospital']
+        && data.neighborhood is string && data.neighborhood.size() >= 2 && data.neighborhood.size() <= 60
+        && data.mobilityFocus is string
+        && data.mobilityFocus in [
+          'wheelchair', 'blind_low_vision', 'deaf_hard_of_hearing',
+          'neurological_cp', 'elderly_temporary', 'general_support'
+        ]
+        && data.onboardingComplete is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'emergencyContact', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'emergencyContact', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.phone is string && data.phone.size() <= 24
+        && data.phone.matches('^(\\+?[0-9\\s\\-]{7,20})?$')
+        && data.emergencyContact is string && data.emergencyContact.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrustedContact(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'name', 'relationship', 'phone', 'notifyOnSos', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'name', 'relationship', 'phone', 'notifyOnSos', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.relationship is string && data.relationship.size() >= 2 && data.relationship.size() <= 60
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24
+        && data.phone.matches('^\\+?[0-9\\s\\-]{7,20}$')
+        && data.notifyOnSos is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMobilityProfile(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'riderUid', 'approvedCaregiverUids', 'name', 'age',
+          'relationship', 'category', 'wheelchairType', 'rampOrLift', 'securingStraps',
+          'transferHelp', 'escortCount', 'serviceAnimal', 'communicationMode',
+          'extraBoardingMinutes', 'simplifiedFlow', 'wheelchairWidthCm',
+          'wheelchairWeightKg', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'riderUid', 'approvedCaregiverUids', 'name', 'age',
+          'relationship', 'category', 'wheelchairType', 'rampOrLift', 'securingStraps',
+          'transferHelp', 'escortCount', 'serviceAnimal', 'communicationMode',
+          'extraBoardingMinutes', 'simplifiedFlow', 'wheelchairWidthCm',
+          'wheelchairWeightKg', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.riderUid is string && data.riderUid.size() <= 128
+        && (data.riderUid == '' || isValidId(data.riderUid))
+        && isBoundedStringList(data.approvedCaregiverUids, 5)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.age is number && data.age >= 1 && data.age <= 120
+        && data.relationship is string && data.relationship.size() >= 2 && data.relationship.size() <= 80
+        && data.category is string
+        && data.category in ['wheelchair', 'blind_low_vision', 'deaf_hard_of_hearing', 'neurological_cp', 'elderly_temporary']
+        && data.wheelchairType is string
+        && data.wheelchairType in ['none', 'manual_folding', 'power_wheelchair', 'walker_cane']
+        && data.rampOrLift is string
+        && data.rampOrLift in ['none', 'folding_ramp', 'hydraulic_lift', 'low_step_only']
+        && data.securingStraps is bool
+        && data.transferHelp is string
+        && data.transferHelp in ['none', 'kerbside_steady', 'door_to_door_transfer']
+        && data.escortCount is number && data.escortCount >= 0 && data.escortCount <= 5
+        && data.serviceAnimal is bool
+        && data.communicationMode is string
+        && data.communicationMode in ['voice_and_text', 'text_only_no_calls', 'audio_announcements', 'caregiver_primary']
+        && data.extraBoardingMinutes is number && data.extraBoardingMinutes >= 0 && data.extraBoardingMinutes <= 30
+        && data.simplifiedFlow is bool
+        && data.wheelchairWidthCm is number && data.wheelchairWidthCm >= 0 && data.wheelchairWidthCm <= 150
+        && data.wheelchairWeightKg is number && data.wheelchairWeightKg >= 0 && data.wheelchairWeightKg <= 400
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCaregiverLink(data) {
+      return data.keys().hasAll([
+          'inviteCode', 'riderUid', 'riderName', 'profileId',
+          'caregiverUid', 'caregiverName', 'relationshipLabel',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'inviteCode', 'riderUid', 'riderName', 'profileId',
+          'caregiverUid', 'caregiverName', 'relationshipLabel',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.inviteCode is string && data.inviteCode.size() >= 8 && data.inviteCode.size() <= 64
+        && data.inviteCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidId(data.riderUid)
+        && data.riderName is string && data.riderName.size() >= 2 && data.riderName.size() <= 80
+        && isValidId(data.profileId)
+        && data.caregiverUid is string && data.caregiverUid.size() <= 128
+        && (data.caregiverUid == '' || isValidId(data.caregiverUid))
+        && data.caregiverName is string && data.caregiverName.size() <= 80
+        && data.relationshipLabel is string && data.relationshipLabel.size() >= 2 && data.relationshipLabel.size() <= 60
+        && data.status is string && data.status in ['pending', 'requested', 'approved', 'revoked']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDriverProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'phone', 'partnerId', 'partnerName',
+          'licenseNumber', 'psvBadgeNumber', 'vehiclePlate', 'vehicleModel',
+          'vehicleColor', 'vehicleTypes', 'rampAvailable', 'hydraulicLiftAvailable',
+          'maxLiftKg', 'doorWidthCm', 'strapCount', 'maxEscortSeats',
+          'serviceAnimalOk', 'transferCertified', 'completedModuleIds',
+          'quizScore', 'quizPassed', 'verified', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'fullName', 'phone', 'partnerId', 'partnerName',
+          'licenseNumber', 'psvBadgeNumber', 'vehiclePlate', 'vehicleModel',
+          'vehicleColor', 'vehicleTypes', 'rampAvailable', 'hydraulicLiftAvailable',
+          'maxLiftKg', 'doorWidthCm', 'strapCount', 'maxEscortSeats',
+          'serviceAnimalOk', 'transferCertified', 'completedModuleIds',
+          'quizScore', 'quizPassed', 'verified', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24
+        && data.phone.matches('^\\+?[0-9\\s\\-]{7,20}$')
+        && isValidId(data.partnerId)
+        && data.partnerName is string && data.partnerName.size() >= 2 && data.partnerName.size() <= 100
+        && data.licenseNumber is string && data.licenseNumber.size() >= 4 && data.licenseNumber.size() <= 40
+        && data.psvBadgeNumber is string && data.psvBadgeNumber.size() >= 4 && data.psvBadgeNumber.size() <= 40
+        && data.vehiclePlate is string && data.vehiclePlate.size() >= 5 && data.vehiclePlate.size() <= 24
+        && data.vehicleModel is string && data.vehicleModel.size() >= 2 && data.vehicleModel.size() <= 100
+        && data.vehicleColor is string && data.vehicleColor.size() >= 2 && data.vehicleColor.size() <= 40
+        && isBoundedStringList(data.vehicleTypes, 6)
+        && data.rampAvailable is bool
+        && data.hydraulicLiftAvailable is bool
+        && data.maxLiftKg is number && data.maxLiftKg >= 0 && data.maxLiftKg <= 600
+        && data.doorWidthCm is number && data.doorWidthCm >= 50 && data.doorWidthCm <= 200
+        && data.strapCount is number && data.strapCount >= 0 && data.strapCount <= 8
+        && data.maxEscortSeats is number && data.maxEscortSeats >= 0 && data.maxEscortSeats <= 6
+        && data.serviceAnimalOk is bool
+        && data.transferCertified is bool
+        && isBoundedStringList(data.completedModuleIds, 4)
+        && data.quizScore is number && data.quizScore >= 0 && data.quizScore <= 4
+        && data.quizPassed is bool
+        && data.verified is bool
+        && (
+          data.verified == false
+          || (
+            data.completedModuleIds.size() == 4
+            && data.quizPassed == true
+            && data.quizScore == 4
+          )
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRideRecord(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'riderUid', 'bookedByUid', 'approvedCaregiverUids',
+          'assignedDriverUid', 'riderProfileId', 'riderName', 'bookedByName',
+          'bookedByRole', 'pickup', 'destination', 'dropOffNote',
+          'destinationVerificationState', 'passCodeUsed', 'referralId',
+          'driverReviewConfirmed', 'securementConfirmed', 'distanceKm',
+          'scheduleType', 'recurringDays', 'timeSlot', 'scheduledDateLabel',
+          'partnerId', 'partnerName', 'driverName', 'driverPhone',
+          'vehiclePlate', 'vehicleModel', 'status', 'needsSnapshot',
+          'fareBreakdown', 'shareToken', 'sharedAt', 'shareRevoked',
+          'sosActive', 'sosLoggedAt', 'createdAtLabel', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'riderUid', 'bookedByUid', 'approvedCaregiverUids',
+          'assignedDriverUid', 'riderProfileId', 'riderName', 'bookedByName',
+          'bookedByRole', 'pickup', 'destination', 'dropOffNote',
+          'destinationVerificationState', 'passCodeUsed', 'referralId',
+          'driverReviewConfirmed', 'securementConfirmed', 'distanceKm',
+          'scheduleType', 'recurringDays', 'timeSlot', 'scheduledDateLabel',
+          'partnerId', 'partnerName', 'driverName', 'driverPhone',
+          'vehiclePlate', 'vehicleModel', 'status', 'needsSnapshot',
+          'fareBreakdown', 'paymentInfo', 'needsRating', 'tripRating',
+          'shareToken', 'sharedAt', 'shareRevoked', 'sosActive', 'sosLoggedAt',
+          'createdAtLabel', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && isValidId(data.riderUid)
+        && isValidId(data.bookedByUid)
+        && isBoundedStringList(data.approvedCaregiverUids, 5)
+        && data.assignedDriverUid is string && data.assignedDriverUid.size() <= 128
+        && (data.assignedDriverUid == '' || isValidId(data.assignedDriverUid))
+        && isValidId(data.riderProfileId)
+        && data.riderName is string && data.riderName.size() >= 2 && data.riderName.size() <= 80
+        && data.bookedByName is string && data.bookedByName.size() >= 2 && data.bookedByName.size() <= 80
+        && data.bookedByRole is string && data.bookedByRole in ['Rider', 'Caregiver', 'Employer', 'Hospital']
+        && data.pickup is string && data.pickup.size() >= 2 && data.pickup.size() <= 160
+        && data.destination is string && data.destination.size() >= 2 && data.destination.size() <= 200
+        && data.dropOffNote is string && data.dropOffNote.size() <= 240
+        && data.destinationVerificationState is string
+        && data.destinationVerificationState in ['confirmed', 'reported', 'not_confirmed', 'custom']
+        && data.passCodeUsed is string && data.passCodeUsed.size() <= 40
+        && data.referralId is string && data.referralId.size() <= 128
+        && data.driverReviewConfirmed is bool
+        && data.securementConfirmed is bool
+        && data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 500
+        && data.scheduleType is string && data.scheduleType in ['on_demand', 'one_off', 'recurring']
+        && isBoundedStringList(data.recurringDays, 7)
+        && data.timeSlot is string && data.timeSlot.size() >= 1 && data.timeSlot.size() <= 40
+        && data.scheduledDateLabel is string && data.scheduledDateLabel.size() >= 1 && data.scheduledDateLabel.size() <= 100
+        && isValidId(data.partnerId)
+        && data.partnerName is string && data.partnerName.size() >= 2 && data.partnerName.size() <= 100
+        && data.driverName is string && data.driverName.size() <= 80
+        && data.driverPhone is string && data.driverPhone.size() <= 24
+        && data.vehiclePlate is string && data.vehiclePlate.size() <= 24
+        && data.vehicleModel is string && data.vehicleModel.size() <= 100
+        && data.status is string
+        && data.status in [
+          'pending_partner', 'driver_assigned', 'en_route',
+          'arrived_kerb', 'boarding', 'in_transit', 'completed', 'cancelled'
+        ]
+        && data.needsSnapshot is map
+        && data.fareBreakdown is map
+        && data.shareToken is string && data.shareToken.size() <= 128
+        && data.sharedAt is string && data.sharedAt.size() <= 40
+        && data.shareRevoked is bool
+        && data.sosActive is bool
+        && data.sosLoggedAt is string && data.sosLoggedAt.size() <= 40
+        && data.createdAtLabel is string && data.createdAtLabel.size() >= 1 && data.createdAtLabel.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isRideParticipant(rideData) {
+      return isSignedIn() && (
+        rideData.ownerUid == request.auth.uid
+        || rideData.riderUid == request.auth.uid
+        || rideData.bookedByUid == request.auth.uid
+        || rideData.assignedDriverUid == request.auth.uid
+        || request.auth.uid in rideData.approvedCaregiverUids
+      );
+    }
+
+    function isValidRideMessage(data) {
+      return data.keys().hasAll(['id', 'rideId', 'senderUid', 'senderName', 'senderRole', 'text', 'timestampLabel', 'createdAt'])
+        && data.keys().hasOnly(['id', 'rideId', 'senderUid', 'senderName', 'senderRole', 'text', 'timestampLabel', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.rideId)
+        && isValidId(data.senderUid)
+        && data.senderUid == request.auth.uid
+        && data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 80
+        && data.senderRole is string && data.senderRole in ['Rider', 'Caregiver', 'Driver']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.timestampLabel is string && data.timestampLabel.size() >= 1 && data.timestampLabel.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRideAlert(data) {
+      return data.keys().hasAll(['id', 'rideId', 'actorUid', 'timestampLabel', 'title', 'detail', 'channel', 'createdAt'])
+        && data.keys().hasOnly(['id', 'rideId', 'actorUid', 'timestampLabel', 'title', 'detail', 'channel', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.rideId)
+        && isValidId(data.actorUid)
+        && data.actorUid == request.auth.uid
+        && data.timestampLabel is string && data.timestampLabel.size() >= 1 && data.timestampLabel.size() <= 40
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.detail is string && data.detail.size() >= 2 && data.detail.size() <= 360
+        && data.channel is string
+        && data.channel in [
+          'SMS & App', 'Text Only', 'Audio & App',
+          'Simulated SMS & App (Demo)', 'Text Only (In-App)',
+          'Audio & App (Demo)', 'Simulated SOS (Demo)'
+        ]
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSharedTripPublic(data) {
+      return data.keys().hasAll([
+          'token', 'rideId', 'ownerUid', 'displayRiderName', 'corridorLabel',
+          'destinationName', 'partnerName', 'driverFirstName', 'vehicleModel',
+          'vehiclePlate', 'status', 'revoked', 'expiresAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'token', 'rideId', 'ownerUid', 'displayRiderName', 'corridorLabel',
+          'destinationName', 'partnerName', 'driverFirstName', 'vehicleModel',
+          'vehiclePlate', 'status', 'revoked', 'expiresAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidToken(data.token)
+        && isValidId(data.rideId)
+        && isValidId(data.ownerUid)
+        && data.displayRiderName is string && data.displayRiderName.size() >= 2 && data.displayRiderName.size() <= 40
+        && data.corridorLabel is string && data.corridorLabel.size() >= 2 && data.corridorLabel.size() <= 80
+        && data.destinationName is string && data.destinationName.size() >= 2 && data.destinationName.size() <= 160
+        && data.partnerName is string && data.partnerName.size() >= 2 && data.partnerName.size() <= 100
+        && data.driverFirstName is string && data.driverFirstName.size() <= 40
+        && data.vehicleModel is string && data.vehicleModel.size() <= 100
+        && data.vehiclePlate is string && data.vehiclePlate.size() <= 24
+        && data.status is string
+        && data.status in [
+          'pending_partner', 'driver_assigned', 'en_route',
+          'arrived_kerb', 'boarding', 'in_transit', 'completed', 'cancelled'
+        ]
+        && data.revoked is bool
+        && data.expiresAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployerOrganization(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'organizationName', 'headquartersCorridor',
+          'totalStaff', 'nonPassPwdHeadcount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'organizationName', 'headquartersCorridor',
+          'totalStaff', 'nonPassPwdHeadcount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.organizationName is string && data.organizationName.size() >= 2 && data.organizationName.size() <= 120
+        && data.headquartersCorridor is string && data.headquartersCorridor.size() >= 2 && data.headquartersCorridor.size() <= 80
+        && data.totalStaff is number && data.totalStaff >= 1 && data.totalStaff <= 100000
+        && data.nonPassPwdHeadcount is number && data.nonPassPwdHeadcount >= 0 && data.nonPassPwdHeadcount <= data.totalStaff
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployeeCommutePass(data) {
+      return data.keys().hasAll([
+          'id', 'orgOwnerUid', 'passCode', 'employeeName', 'department',
+          'routeCorridor', 'accessNeedTag', 'monthlyLimitKes',
+          'spentThisMonthKes', 'tripsThisMonth', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'orgOwnerUid', 'passCode', 'employeeName', 'department',
+          'routeCorridor', 'accessNeedTag', 'monthlyLimitKes',
+          'spentThisMonthKes', 'tripsThisMonth', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.orgOwnerUid)
+        && isValidId(data.passCode) && data.passCode.size() >= 8 && data.passCode.size() <= 40
+        && data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 80
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 60
+        && data.routeCorridor is string && data.routeCorridor.size() >= 2 && data.routeCorridor.size() <= 120
+        && data.accessNeedTag is string
+        && data.accessNeedTag in ['wheelchair_van', 'low_step_vehicle', 'visual_guidance', 'text_only_support', 'general_access']
+        && data.monthlyLimitKes is number && data.monthlyLimitKes >= 1000 && data.monthlyLimitKes <= 500000
+        && data.spentThisMonthKes is number && data.spentThisMonthKes >= 0 && data.spentThisMonthKes <= 500000
+        && data.tripsThisMonth is number && data.tripsThisMonth >= 0 && data.tripsThisMonth <= 1000
+        && data.status is string && data.status in ['Active', 'Paused']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommutePassCodeLookup(data) {
+      return data.keys().hasAll([
+          'passCode', 'orgOwnerUid', 'organizationName',
+          'status', 'remainingKes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'passCode', 'orgOwnerUid', 'organizationName',
+          'status', 'remainingKes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.passCode) && data.passCode.size() >= 8 && data.passCode.size() <= 40
+        && isValidId(data.orgOwnerUid)
+        && data.organizationName is string && data.organizationName.size() >= 2 && data.organizationName.size() <= 120
+        && data.status is string && data.status in ['Active', 'Paused']
+        && data.remainingKes is number && data.remainingKes >= 0 && data.remainingKes <= 500000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHospitalConsentGrant(data) {
+      return data.keys().hasAll([
+          'consentCode', 'patientOwnerUid', 'profileId', 'patientDisplayName',
+          'mobilityCategory', 'rampOrLift', 'securingStraps',
+          'wheelchairWidthCm', 'wheelchairWeightKg', 'status',
+          'expiresAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'consentCode', 'patientOwnerUid', 'profileId', 'patientDisplayName',
+          'mobilityCategory', 'rampOrLift', 'securingStraps',
+          'wheelchairWidthCm', 'wheelchairWeightKg', 'status',
+          'expiresAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.consentCode) && data.consentCode.size() >= 8 && data.consentCode.size() <= 40
+        && isValidId(data.patientOwnerUid)
+        && isValidId(data.profileId)
+        && data.patientDisplayName is string && data.patientDisplayName.size() >= 2 && data.patientDisplayName.size() <= 80
+        && data.mobilityCategory is string
+        && data.mobilityCategory in ['wheelchair', 'blind_low_vision', 'deaf_hard_of_hearing', 'neurological_cp', 'elderly_temporary']
+        && data.rampOrLift is string
+        && data.rampOrLift in ['none', 'folding_ramp', 'hydraulic_lift', 'low_step_only']
+        && data.securingStraps is bool
+        && data.wheelchairWidthCm is number && data.wheelchairWidthCm >= 0 && data.wheelchairWidthCm <= 150
+        && data.wheelchairWeightKg is number && data.wheelchairWeightKg >= 0 && data.wheelchairWeightKg <= 400
+        && data.status is string && data.status in ['active', 'revoked']
+        && data.expiresAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHospitalReferral(data) {
+      return data.keys().hasAll([
+          'id', 'hospitalOwnerUid', 'consentCode', 'patientName', 'patientProfileId',
+          'clinicName', 'clinicDropOffBay', 'pickupCorridor', 'mobilitySummary',
+          'partnerId', 'partnerName', 'scheduleNote', 'recurringDays',
+          'sessionsRemaining', 'sessionsCompleted', 'status', 'linkedRideIds',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'hospitalOwnerUid', 'consentCode', 'patientName', 'patientProfileId',
+          'clinicName', 'clinicDropOffBay', 'pickupCorridor', 'mobilitySummary',
+          'partnerId', 'partnerName', 'scheduleNote', 'recurringDays',
+          'sessionsRemaining', 'sessionsCompleted', 'status', 'linkedRideIds',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.hospitalOwnerUid)
+        && isValidId(data.consentCode) && data.consentCode.size() >= 8 && data.consentCode.size() <= 40
+        && data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 80
+        && isValidId(data.patientProfileId)
+        && data.clinicName is string && data.clinicName.size() >= 2 && data.clinicName.size() <= 120
+        && data.clinicDropOffBay is string && data.clinicDropOffBay.size() >= 2 && data.clinicDropOffBay.size() <= 120
+        && data.pickupCorridor is string && data.pickupCorridor.size() >= 2 && data.pickupCorridor.size() <= 120
+        && data.mobilitySummary is string && data.mobilitySummary.size() >= 2 && data.mobilitySummary.size() <= 200
+        && isValidId(data.partnerId)
+        && data.partnerName is string && data.partnerName.size() >= 2 && data.partnerName.size() <= 100
+        && data.scheduleNote is string && data.scheduleNote.size() >= 2 && data.scheduleNote.size() <= 120
+        && isBoundedStringList(data.recurringDays, 7)
+        && data.sessionsRemaining is number && data.sessionsRemaining >= 0 && data.sessionsRemaining <= 200
+        && data.sessionsCompleted is number && data.sessionsCompleted >= 0 && data.sessionsCompleted <= 200
+        && data.status is string && data.status in ['Active', 'Paused', 'Completed', 'Cancelled']
+        && isBoundedStringList(data.linkedRideIds, 20)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isTriStateBool(val) {
+      return val == null || val is bool;
+    }
+
+    function isValidPlaceAttributes(attrs) {
+      return attrs is map
+        && attrs.keys().hasAll(['stepFreeEntrance', 'accessibleToilet', 'dropOffBay', 'liftAvailable', 'staffAssistance'])
+        && attrs.keys().hasOnly(['stepFreeEntrance', 'accessibleToilet', 'dropOffBay', 'liftAvailable', 'staffAssistance'])
+        && isTriStateBool(attrs.stepFreeEntrance)
+        && isTriStateBool(attrs.accessibleToilet)
+        && isTriStateBool(attrs.dropOffBay)
+        && isTriStateBool(attrs.liftAvailable)
+        && isTriStateBool(attrs.staffAssistance);
+    }
+
+    function isValidAccessiblePlace(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'corridor', 'verificationState',
+          'verifiedBy', 'officialAuditDate', 'latestReportDate', 'reportCount',
+          'attributes', 'dropOffPoint', 'notes', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'category', 'corridor', 'verificationState',
+          'verifiedBy', 'officialAuditDate', 'latestReportDate', 'reportCount',
+          'attributes', 'dropOffPoint', 'notes', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && data.corridor is string && data.corridor.size() >= 2 && data.corridor.size() <= 80
+        && data.verificationState is string && data.verificationState in ['confirmed', 'reported', 'not_confirmed']
+        && data.verifiedBy is string && data.verifiedBy.size() <= 120
+        && data.officialAuditDate is string && data.officialAuditDate.size() <= 40
+        && data.latestReportDate is string && data.latestReportDate.size() <= 40
+        && data.reportCount is number && data.reportCount >= 0 && data.reportCount <= 100000
+        && isValidPlaceAttributes(data.attributes)
+        && data.dropOffPoint is string && data.dropOffPoint.size() <= 200
+        && data.notes is string && data.notes.size() <= 400
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlaceCommunityReport(data) {
+      return data.keys().hasAll(['id', 'placeId', 'reporterUid', 'reportedDate', 'attributes', 'dropOffNote', 'comment', 'createdAt'])
+        && data.keys().hasOnly(['id', 'placeId', 'reporterUid', 'reportedDate', 'attributes', 'dropOffNote', 'comment', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.placeId)
+        && isValidId(data.reporterUid)
+        && data.reporterUid == request.auth.uid
+        && data.reportedDate is string && data.reportedDate.size() >= 2 && data.reportedDate.size() <= 40
+        && isValidPlaceAttributes(data.attributes)
+        && data.dropOffNote is string && data.dropOffNote.size() <= 200
+        && data.comment is string && data.comment.size() <= 360
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().onboardingComplete == false || incoming().role == existing().role)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'role', 'neighborhood', 'mobilityFocus', 'onboardingComplete', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'phone', 'emergencyContact', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && docId == 'info' && isOwner(userId);
+      }
+
+      match /trustedContacts/{contactId} {
+        allow get: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(contactId)
+          && isOwner(userId)
+          && isValidTrustedContact(incoming())
+          && incoming().id == contactId
+          && incoming().ownerUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(contactId)
+          && isOwner(userId)
+          && isValidTrustedContact(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'relationship', 'phone', 'notifyOnSos', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
+      }
+    }
+
+    match /mobilityProfiles/{profileId} {
+      allow get: if isValidId(profileId) && isSignedIn() && (
+        existing().ownerUid == request.auth.uid
+        || existing().riderUid == request.auth.uid
+        || request.auth.uid in existing().approvedCaregiverUids
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || resource.data.riderUid == request.auth.uid
+        || request.auth.uid in resource.data.approvedCaregiverUids
+      );
+
+      allow create: if isValidId(profileId)
+        && isSignedIn()
+        && isValidMobilityProfile(incoming())
+        && incoming().id == profileId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().approvedCaregiverUids.size() == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(profileId)
+        && isSignedIn()
+        && isValidMobilityProfile(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            (existing().ownerUid == request.auth.uid || existing().riderUid == request.auth.uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'riderUid', 'approvedCaregiverUids', 'name', 'age', 'relationship',
+              'category', 'wheelchairType', 'rampOrLift', 'securingStraps',
+              'transferHelp', 'escortCount', 'serviceAnimal', 'communicationMode',
+              'extraBoardingMinutes', 'simplifiedFlow', 'wheelchairWidthCm',
+              'wheelchairWeightKg', 'notes', 'updatedAt'
+            ])
+          )
+          || (
+            request.auth.uid in existing().approvedCaregiverUids
+            && incoming().approvedCaregiverUids == existing().approvedCaregiverUids
+            && incoming().riderUid == existing().riderUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'rampOrLift', 'securingStraps', 'transferHelp', 'escortCount',
+              'serviceAnimal', 'communicationMode', 'extraBoardingMinutes',
+              'wheelchairWidthCm', 'wheelchairWeightKg', 'notes', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(profileId) && isSignedIn() && existing().ownerUid == request.auth.uid;
+    }
+
+    match /caregiverLinks/{inviteCode} {
+      allow get: if isValidId(inviteCode) && inviteCode.size() >= 8 && isSignedIn() && (
+        existing().riderUid == request.auth.uid
+        || existing().caregiverUid == request.auth.uid
+        || existing().status == 'pending'
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.riderUid == request.auth.uid
+        || resource.data.caregiverUid == request.auth.uid
+      );
+
+      allow create: if isValidId(inviteCode)
+        && isSignedIn()
+        && isValidCaregiverLink(incoming())
+        && incoming().inviteCode == inviteCode
+        && incoming().riderUid == request.auth.uid
+        && incoming().caregiverUid == ''
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/mobilityProfiles/$(incoming().profileId))
+        && (
+          get(/databases/$(database)/documents/mobilityProfiles/$(incoming().profileId)).data.ownerUid == request.auth.uid
+          || get(/databases/$(database)/documents/mobilityProfiles/$(incoming().profileId)).data.riderUid == request.auth.uid
+        );
+
+      allow update: if isValidId(inviteCode)
+        && isSignedIn()
+        && isValidCaregiverLink(incoming())
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().riderUid == existing().riderUid
+        && incoming().profileId == existing().profileId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().status == 'pending'
+            && existing().riderUid != request.auth.uid
+            && incoming().status == 'requested'
+            && incoming().caregiverUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'caregiverUid', 'caregiverName', 'status', 'updatedAt'
+            ])
+          )
+          || (
+            existing().riderUid == request.auth.uid
+            && existing().status in ['pending', 'requested', 'approved']
+            && incoming().status in ['approved', 'revoked']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(inviteCode) && isSignedIn() && existing().riderUid == request.auth.uid;
+    }
+
+    match /driverProfiles/{driverUid} {
+      allow get: if isValidId(driverUid) && isOwner(driverUid);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isValidId(driverUid)
+        && isOwner(driverUid)
+        && userHasRole('driver')
+        && isValidDriverProfile(incoming())
+        && incoming().uid == driverUid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(driverUid)
+        && isOwner(driverUid)
+        && userHasRole('driver')
+        && isValidDriverProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'phone', 'partnerId', 'partnerName',
+          'licenseNumber', 'psvBadgeNumber', 'vehiclePlate', 'vehicleModel',
+          'vehicleColor', 'vehicleTypes', 'rampAvailable', 'hydraulicLiftAvailable',
+          'maxLiftKg', 'doorWidthCm', 'strapCount', 'maxEscortSeats',
+          'serviceAnimalOk', 'transferCertified', 'completedModuleIds',
+          'quizScore', 'quizPassed', 'verified', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(driverUid) && isOwner(driverUid);
+    }
+
+    match /rides/{rideId} {
+      allow get: if isValidId(rideId) && isSignedIn() && (
+        isRideParticipant(existing())
+        || (existing().status == 'pending_partner' && isVerifiedDriverForPartner(existing().partnerId))
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || resource.data.riderUid == request.auth.uid
+        || resource.data.bookedByUid == request.auth.uid
+        || resource.data.assignedDriverUid == request.auth.uid
+        || request.auth.uid in resource.data.approvedCaregiverUids
+        || (resource.data.status == 'pending_partner' && isVerifiedDriverForPartner(resource.data.partnerId))
+      );
+
+      allow create: if isValidId(rideId)
+        && isSignedIn()
+        && isValidRideRecord(incoming())
+        && incoming().id == rideId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().bookedByUid == request.auth.uid
+        && incoming().status == 'pending_partner'
+        && incoming().assignedDriverUid == ''
+        && incoming().driverReviewConfirmed == false
+        && incoming().securementConfirmed == false
+        && incoming().sosActive == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(rideId)
+        && isSignedIn()
+        && isValidRideRecord(incoming())
+        && existing().status != 'completed'
+        && existing().status != 'cancelled'
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().riderUid == existing().riderUid
+        && incoming().bookedByUid == existing().bookedByUid
+        && incoming().riderProfileId == existing().riderProfileId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Verified partner driver accepts pending ride after reviewing needs
+          (
+            existing().status == 'pending_partner'
+            && isVerifiedDriverForPartner(existing().partnerId)
+            && incoming().assignedDriverUid == request.auth.uid
+            && incoming().driverReviewConfirmed == true
+            && incoming().status in ['driver_assigned', 'en_route']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'assignedDriverUid', 'driverName', 'driverPhone',
+              'vehiclePlate', 'vehicleModel', 'driverReviewConfirmed',
+              'status', 'updatedAt'
+            ])
+          )
+          // Action 2: Assigned verified driver advances trip or releases before in_transit
+          || (
+            existing().assignedDriverUid == request.auth.uid
+            && isVerifiedDriverForPartner(existing().partnerId)
+            && (
+              (
+                incoming().status == 'pending_partner'
+                && existing().status in ['driver_assigned', 'en_route', 'arrived_kerb', 'boarding']
+                && incoming().assignedDriverUid == ''
+                && incoming().driverReviewConfirmed == false
+                && incoming().securementConfirmed == false
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'assignedDriverUid', 'driverName', 'driverPhone',
+                  'vehiclePlate', 'vehicleModel', 'driverReviewConfirmed',
+                  'securementConfirmed', 'status', 'updatedAt'
+                ])
+              )
+              || (
+                incoming().status in ['en_route', 'arrived_kerb', 'boarding', 'in_transit', 'completed']
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'securementConfirmed', 'updatedAt'
+                ])
+              )
+            )
+          )
+          // Action 3: Rider / caregiver cancels trip prior to completion
+          || (
+            (existing().ownerUid == request.auth.uid
+              || existing().riderUid == request.auth.uid
+              || request.auth.uid in existing().approvedCaregiverUids)
+            && existing().status in ['pending_partner', 'driver_assigned', 'en_route', 'arrived_kerb', 'boarding']
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          // Action 4: Rider / caregiver manages public share link or simulated SOS
+          || (
+            (existing().ownerUid == request.auth.uid
+              || existing().riderUid == request.auth.uid
+              || request.auth.uid in existing().approvedCaregiverUids)
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'shareToken', 'sharedAt', 'shareRevoked', 'sosActive', 'sosLoggedAt', 'updatedAt'
+            ])
+          )
+          // Action 5: Rider / caregiver submits accessibility rating (when transitioning or active)
+          || (
+            (existing().ownerUid == request.auth.uid
+              || existing().riderUid == request.auth.uid
+              || request.auth.uid in existing().approvedCaregiverUids)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'needsRating', 'tripRating', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isValidId(rideId) && isValidId(messageId) && isSignedIn()
+          && exists(/databases/$(database)/documents/rides/$(rideId))
+          && isRideParticipant(get(/databases/$(database)/documents/rides/$(rideId)).data);
+
+        allow list: if isValidId(rideId) && isSignedIn()
+          && exists(/databases/$(database)/documents/rides/$(rideId))
+          && resource.data.rideId == rideId
+          && isRideParticipant(get(/databases/$(database)/documents/rides/$(rideId)).data);
+
+        allow create: if isValidId(rideId)
+          && isValidId(messageId)
+          && isSignedIn()
+          && isValidRideMessage(incoming())
+          && incoming().id == messageId
+          && incoming().rideId == rideId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/rides/$(rideId))
+          && isRideParticipant(get(/databases/$(database)/documents/rides/$(rideId)).data)
+          && (
+            (incoming().senderRole == 'Driver' && get(/databases/$(database)/documents/rides/$(rideId)).data.assignedDriverUid == request.auth.uid)
+            || incoming().senderRole in ['Rider', 'Caregiver']
+          );
+
+        allow update, delete: if false;
+      }
+
+      match /alerts/{alertId} {
+        allow get: if isValidId(rideId) && isValidId(alertId) && isSignedIn()
+          && exists(/databases/$(database)/documents/rides/$(rideId))
+          && isRideParticipant(get(/databases/$(database)/documents/rides/$(rideId)).data);
+
+        allow list: if isValidId(rideId) && isSignedIn()
+          && exists(/databases/$(database)/documents/rides/$(rideId))
+          && resource.data.rideId == rideId
+          && isRideParticipant(get(/databases/$(database)/documents/rides/$(rideId)).data);
+
+        allow create: if isValidId(rideId)
+          && isValidId(alertId)
+          && isSignedIn()
+          && isValidRideAlert(incoming())
+          && incoming().id == alertId
+          && incoming().rideId == rideId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/rides/$(rideId))
+          && isRideParticipant(get(/databases/$(database)/documents/rides/$(rideId)).data);
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /sharedTrips/{token} {
+      allow get: if isValidToken(token) && (
+        (existing().revoked == false && existing().expiresAt > request.time)
+        || (isSignedIn() && existing().ownerUid == request.auth.uid)
+      );
+
+      allow list: if false;
+
+      allow create: if isValidToken(token)
+        && isSignedIn()
+        && isValidSharedTripPublic(incoming())
+        && incoming().token == token
+        && incoming().ownerUid == request.auth.uid
+        && incoming().revoked == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/rides/$(incoming().rideId))
+        && (
+          get(/databases/$(database)/documents/rides/$(incoming().rideId)).data.ownerUid == request.auth.uid
+          || get(/databases/$(database)/documents/rides/$(incoming().rideId)).data.riderUid == request.auth.uid
+          || request.auth.uid in get(/databases/$(database)/documents/rides/$(incoming().rideId)).data.approvedCaregiverUids
+        );
+
+      allow update: if isValidToken(token)
+        && isSignedIn()
+        && isValidSharedTripPublic(incoming())
+        && existing().ownerUid == request.auth.uid
+        && incoming().token == existing().token
+        && incoming().rideId == existing().rideId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'revoked', 'driverFirstName', 'vehicleModel', 'vehiclePlate', 'updatedAt'
+        ]);
+
+      allow delete: if isValidToken(token) && isSignedIn() && existing().ownerUid == request.auth.uid;
+    }
+
+    match /employerOrganizations/{orgId} {
+      allow get: if isValidId(orgId) && isSignedIn() && userHasRole('employer') && existing().ownerUid == request.auth.uid;
+      allow list: if isSignedIn() && userHasRole('employer') && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isValidId(orgId)
+        && isSignedIn()
+        && userHasRole('employer')
+        && isValidEmployerOrganization(incoming())
+        && incoming().id == orgId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(orgId)
+        && isSignedIn()
+        && userHasRole('employer')
+        && isValidEmployerOrganization(incoming())
+        && existing().ownerUid == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'organizationName', 'headquartersCorridor', 'totalStaff', 'nonPassPwdHeadcount', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(orgId) && isSignedIn() && existing().ownerUid == request.auth.uid;
+    }
+
+    match /employeePasses/{passId} {
+      allow get: if isValidId(passId) && isSignedIn() && userHasRole('employer') && existing().orgOwnerUid == request.auth.uid;
+      allow list: if isSignedIn() && userHasRole('employer') && resource.data.orgOwnerUid == request.auth.uid;
+
+      allow create: if isValidId(passId)
+        && isSignedIn()
+        && userHasRole('employer')
+        && isValidEmployeeCommutePass(incoming())
+        && incoming().id == passId
+        && incoming().orgOwnerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(passId)
+        && isSignedIn()
+        && userHasRole('employer')
+        && isValidEmployeeCommutePass(incoming())
+        && existing().orgOwnerUid == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().orgOwnerUid == existing().orgOwnerUid
+        && incoming().passCode == existing().passCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'employeeName', 'department', 'routeCorridor', 'accessNeedTag',
+          'monthlyLimitKes', 'spentThisMonthKes', 'tripsThisMonth', 'status', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(passId) && isSignedIn() && userHasRole('employer') && existing().orgOwnerUid == request.auth.uid;
+    }
+
+    match /commutePassCodes/{passCode} {
+      allow get: if isValidId(passCode) && passCode.size() >= 8 && isSignedIn()
+        && (existing().status == 'Active' || existing().orgOwnerUid == request.auth.uid);
+      allow list: if isSignedIn() && userHasRole('employer') && resource.data.orgOwnerUid == request.auth.uid;
+
+      allow create: if isValidId(passCode)
+        && isSignedIn()
+        && userHasRole('employer')
+        && isValidCommutePassCodeLookup(incoming())
+        && incoming().passCode == passCode
+        && incoming().orgOwnerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(passCode)
+        && isSignedIn()
+        && isValidCommutePassCodeLookup(incoming())
+        && incoming().passCode == existing().passCode
+        && incoming().orgOwnerUid == existing().orgOwnerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            userHasRole('employer')
+            && existing().orgOwnerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'organizationName', 'status', 'remainingKes', 'updatedAt'
+            ])
+          )
+          || (
+            existing().status == 'Active'
+            && incoming().remainingKes <= existing().remainingKes
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'remainingKes', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(passCode) && isSignedIn() && userHasRole('employer') && existing().orgOwnerUid == request.auth.uid;
+    }
+
+    match /hospitalConsentGrants/{consentCode} {
+      allow get: if isValidId(consentCode) && consentCode.size() >= 8 && isSignedIn() && (
+        existing().patientOwnerUid == request.auth.uid
+        || (userHasRole('hospital') && existing().status == 'active' && existing().expiresAt > request.time)
+      );
+
+      allow list: if isSignedIn() && resource.data.patientOwnerUid == request.auth.uid;
+
+      allow create: if isValidId(consentCode)
+        && isSignedIn()
+        && isValidHospitalConsentGrant(incoming())
+        && incoming().consentCode == consentCode
+        && incoming().patientOwnerUid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/mobilityProfiles/$(incoming().profileId))
+        && (
+          get(/databases/$(database)/documents/mobilityProfiles/$(incoming().profileId)).data.ownerUid == request.auth.uid
+          || get(/databases/$(database)/documents/mobilityProfiles/$(incoming().profileId)).data.riderUid == request.auth.uid
+        );
+
+      allow update: if isValidId(consentCode)
+        && isSignedIn()
+        && isValidHospitalConsentGrant(incoming())
+        && existing().patientOwnerUid == request.auth.uid
+        && incoming().consentCode == existing().consentCode
+        && incoming().patientOwnerUid == existing().patientOwnerUid
+        && incoming().profileId == existing().profileId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isValidId(consentCode) && isSignedIn() && existing().patientOwnerUid == request.auth.uid;
+    }
+
+    match /hospitalReferrals/{referralId} {
+      allow get: if isValidId(referralId) && isSignedIn() && userHasRole('hospital') && existing().hospitalOwnerUid == request.auth.uid;
+      allow list: if isSignedIn() && userHasRole('hospital') && resource.data.hospitalOwnerUid == request.auth.uid;
+
+      allow create: if isValidId(referralId)
+        && isSignedIn()
+        && userHasRole('hospital')
+        && isValidHospitalReferral(incoming())
+        && incoming().id == referralId
+        && incoming().hospitalOwnerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/hospitalConsentGrants/$(incoming().consentCode))
+        && get(/databases/$(database)/documents/hospitalConsentGrants/$(incoming().consentCode)).data.status == 'active'
+        && get(/databases/$(database)/documents/hospitalConsentGrants/$(incoming().consentCode)).data.profileId == incoming().patientProfileId;
+
+      allow update: if isValidId(referralId)
+        && isSignedIn()
+        && userHasRole('hospital')
+        && isValidHospitalReferral(incoming())
+        && existing().hospitalOwnerUid == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().hospitalOwnerUid == existing().hospitalOwnerUid
+        && incoming().consentCode == existing().consentCode
+        && incoming().patientProfileId == existing().patientProfileId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'partnerId', 'partnerName', 'clinicDropOffBay', 'pickupCorridor',
+          'scheduleNote', 'recurringDays', 'sessionsRemaining', 'sessionsCompleted',
+          'status', 'linkedRideIds', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(referralId) && isSignedIn() && userHasRole('hospital') && existing().hospitalOwnerUid == request.auth.uid;
+    }
+
+    match /accessiblePlaces/{placeId} {
+      allow get: if isValidId(placeId) && isSignedIn()
+        && existing().verificationState in ['confirmed', 'reported', 'not_confirmed'];
+
+      allow list: if isSignedIn()
+        && resource.data.verificationState in ['confirmed', 'reported', 'not_confirmed'];
+
+      allow create: if isValidId(placeId)
+        && isSignedIn()
+        && isValidAccessiblePlace(incoming())
+        && incoming().id == placeId
+        && incoming().updatedAt == request.time
+        && (
+          incoming().verificationState in ['reported', 'not_confirmed']
+          || placeId in [
+            'place-nairobi-hosp', 'place-agakhan', 'place-sarit'
+          ]
+        );
+
+      allow update: if isValidId(placeId)
+        && isSignedIn()
+        && isValidAccessiblePlace(incoming())
+        && incoming().id == existing().id
+        && incoming().verifiedBy == existing().verifiedBy
+        && incoming().officialAuditDate == existing().officialAuditDate
+        && incoming().updatedAt == request.time
+        && (
+          // Official Confirmed venues: preserve verified attributes, drop-off, notes, and status; only update community count & latest report date
+          (
+            existing().verificationState == 'confirmed'
+            && incoming().verificationState == 'confirmed'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'reportCount', 'latestReportDate', 'updatedAt'
+            ])
+          )
+          // Unconfirmed or community-reported venues: transition/update community fields only (never promote to confirmed)
+          || (
+            existing().verificationState in ['not_confirmed', 'reported']
+            && incoming().verificationState == 'reported'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'verificationState', 'latestReportDate', 'reportCount',
+              'attributes', 'dropOffPoint', 'notes', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+
+      match /reports/{reportId} {
+        allow get: if isValidId(placeId) && isValidId(reportId) && isSignedIn()
+          && exists(/databases/$(database)/documents/accessiblePlaces/$(placeId));
+
+        allow list: if isValidId(placeId) && isSignedIn()
+          && resource.data.placeId == placeId;
+
+        allow create: if isValidId(placeId)
+          && isValidId(reportId)
+          && isSignedIn()
+          && isValidPlaceCommunityReport(incoming())
+          && incoming().id == reportId
+          && incoming().placeId == placeId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/accessiblePlaces/$(placeId));
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

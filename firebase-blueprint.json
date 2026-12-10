@@ -1,0 +1,1645 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII account profile and workspace role configuration for an authenticated Nia user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication user UID matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Full name shown in the Nia workspace.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "description": "Primary Nia user role selected during sign-up or profile update.",
+          "enum": ["rider", "caregiver", "driver", "employer", "hospital"]
+        },
+        "neighborhood": {
+          "type": "string",
+          "description": "Primary Nairobi neighborhood or corridor.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "mobilityFocus": {
+          "type": "string",
+          "description": "Accessibility profile focus for bookings and UI guidance.",
+          "enum": [
+            "wheelchair",
+            "blind_low_vision",
+            "deaf_hard_of_hearing",
+            "neurological_cp",
+            "elderly_temporary",
+            "general_support"
+          ]
+        },
+        "onboardingComplete": {
+          "type": "boolean",
+          "description": "Whether the user completed initial Nia account onboarding."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest account profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "role",
+        "neighborhood",
+        "mobilityFocus",
+        "onboardingComplete",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Strictly isolated PII contact details for an authenticated Nia user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Authentication UID matching parent userId.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address.",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional Kenyan mobile number for M-Pesa or caregiver alerts.",
+          "minLength": 0,
+          "maxLength": 24,
+          "pattern": "^(\\+?[0-9\\s\\-]{7,20})?$"
+        },
+        "emergencyContact": {
+          "type": "string",
+          "description": "Optional trusted emergency contact name and number.",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when private info was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when private info was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "phone",
+        "emergencyContact",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrustedContact": {
+      "title": "TrustedContact",
+      "description": "Per-user verified trusted emergency contact managed strictly by the owning user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Contact document identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the trusted contact.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "relationship": {
+          "type": "string",
+          "description": "Relationship to rider (e.g., Caregiver, Sibling, Clinician).",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "phone": {
+          "type": "string",
+          "description": "Phone number for SMS or voice contact.",
+          "minLength": 7,
+          "maxLength": 24,
+          "pattern": "^\\+?[0-9\\s\\-]{7,20}$"
+        },
+        "notifyOnSos": {
+          "type": "boolean",
+          "description": "Whether this contact is highlighted in SOS alerts."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when contact was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when contact was updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "relationship",
+        "phone",
+        "notifyOnSos",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MobilityProfile": {
+      "title": "MobilityProfile",
+      "description": "Saved passenger mobility, equipment, and communication requirements scoped to owner and approved caregivers.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Profile document identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase UID of the profile creator/owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "riderUid": {
+          "type": "string",
+          "description": "Firebase UID of the rider if linked to their own account, or empty string for caregiver-managed dependents.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "approvedCaregiverUids": {
+          "type": "array",
+          "description": "Bounded list (max 5) of Firebase UIDs authorized as caregivers."
+        },
+        "name": {
+          "type": "string",
+          "description": "Passenger full name.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "age": {
+          "type": "number",
+          "description": "Passenger age in years (1-120)."
+        },
+        "relationship": {
+          "type": "string",
+          "description": "Relationship label such as Self, Mother, Daughter.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "description": "Disability support category.",
+          "enum": [
+            "wheelchair",
+            "blind_low_vision",
+            "deaf_hard_of_hearing",
+            "neurological_cp",
+            "elderly_temporary"
+          ]
+        },
+        "wheelchairType": {
+          "type": "string",
+          "enum": ["none", "manual_folding", "power_wheelchair", "walker_cane"]
+        },
+        "rampOrLift": {
+          "type": "string",
+          "enum": ["none", "folding_ramp", "hydraulic_lift", "low_step_only"]
+        },
+        "securingStraps": {
+          "type": "boolean"
+        },
+        "transferHelp": {
+          "type": "string",
+          "enum": ["none", "kerbside_steady", "door_to_door_transfer"]
+        },
+        "escortCount": {
+          "type": "number"
+        },
+        "serviceAnimal": {
+          "type": "boolean"
+        },
+        "communicationMode": {
+          "type": "string",
+          "enum": [
+            "voice_and_text",
+            "text_only_no_calls",
+            "audio_announcements",
+            "caregiver_primary"
+          ]
+        },
+        "extraBoardingMinutes": {
+          "type": "number"
+        },
+        "simplifiedFlow": {
+          "type": "boolean"
+        },
+        "wheelchairWidthCm": {
+          "type": "number",
+          "description": "Approximate wheelchair width in centimetres (0 when not applicable)."
+        },
+        "wheelchairWeightKg": {
+          "type": "number",
+          "description": "Combined wheelchair and passenger weight in kilograms (0 when not applicable)."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "riderUid",
+        "approvedCaregiverUids",
+        "name",
+        "age",
+        "relationship",
+        "category",
+        "wheelchairType",
+        "rampOrLift",
+        "securingStraps",
+        "transferHelp",
+        "escortCount",
+        "serviceAnimal",
+        "communicationMode",
+        "extraBoardingMinutes",
+        "simplifiedFlow",
+        "wheelchairWidthCm",
+        "wheelchairWeightKg",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CaregiverLink": {
+      "title": "CaregiverLink",
+      "description": "Consented caregiver-to-rider link governed by invite code claim and explicit rider approval or revocation.",
+      "type": "object",
+      "properties": {
+        "inviteCode": {
+          "type": "string",
+          "description": "High-entropy alphanumeric invite code serving as document ID.",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "riderUid": {
+          "type": "string",
+          "description": "Firebase UID of the rider issuing the invite.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "riderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "profileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "caregiverUid": {
+          "type": "string",
+          "description": "Firebase UID of the caregiver who claimed the invite, or empty string when pending.",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "caregiverName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "relationshipLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "requested", "approved", "revoked"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "inviteCode",
+        "riderUid",
+        "riderName",
+        "profileId",
+        "caregiverUid",
+        "caregiverName",
+        "relationshipLabel",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RideRecord": {
+      "title": "RideRecord",
+      "description": "Accessible trip booking scoped strictly to its owner, rider, approved caregivers, and assigned driver.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "riderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "approvedCaregiverUids": {
+          "type": "array",
+          "description": "Bounded list (max 5) of caregiver UIDs permitted to follow this trip."
+        },
+        "assignedDriverUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "riderProfileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "riderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "bookedByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "bookedByRole": {
+          "type": "string",
+          "enum": ["Rider", "Caregiver", "Employer", "Hospital"]
+        },
+        "pickup": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "dropOffNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "scheduleType": {
+          "type": "string",
+          "enum": ["on_demand", "one_off", "recurring"]
+        },
+        "recurringDays": {
+          "type": "array"
+        },
+        "timeSlot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "scheduledDateLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "partnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "partnerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "driverName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "driverPhone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "vehiclePlate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "vehicleModel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending_partner",
+            "driver_assigned",
+            "en_route",
+            "arrived_kerb",
+            "boarding",
+            "in_transit",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "needsSnapshot": {
+          "type": "object"
+        },
+        "fareBreakdown": {
+          "type": "object"
+        },
+        "paymentInfo": {
+          "type": "object"
+        },
+        "needsRating": {
+          "type": "object"
+        },
+        "tripRating": {
+          "type": "object"
+        },
+        "shareToken": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "sharedAt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "shareRevoked": {
+          "type": "boolean"
+        },
+        "sosActive": {
+          "type": "boolean"
+        },
+        "sosLoggedAt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "destinationVerificationState": {
+          "type": "string",
+          "enum": ["confirmed", "reported", "not_confirmed", "custom"]
+        },
+        "passCodeUsed": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "referralId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "driverReviewConfirmed": {
+          "type": "boolean"
+        },
+        "securementConfirmed": {
+          "type": "boolean"
+        },
+        "createdAtLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "riderUid",
+        "bookedByUid",
+        "approvedCaregiverUids",
+        "assignedDriverUid",
+        "riderProfileId",
+        "riderName",
+        "bookedByName",
+        "bookedByRole",
+        "pickup",
+        "destination",
+        "dropOffNote",
+        "destinationVerificationState",
+        "passCodeUsed",
+        "referralId",
+        "driverReviewConfirmed",
+        "securementConfirmed",
+        "distanceKm",
+        "scheduleType",
+        "recurringDays",
+        "timeSlot",
+        "scheduledDateLabel",
+        "partnerId",
+        "partnerName",
+        "driverName",
+        "driverPhone",
+        "vehiclePlate",
+        "vehicleModel",
+        "status",
+        "needsSnapshot",
+        "fareBreakdown",
+        "shareToken",
+        "sharedAt",
+        "shareRevoked",
+        "sosActive",
+        "sosLoggedAt",
+        "createdAtLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RideMessage": {
+      "title": "RideMessage",
+      "description": "In-app written text message belonging to a parent RideRecord.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rideId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["Rider", "Caregiver", "Driver"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "timestampLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "rideId",
+        "senderUid",
+        "senderName",
+        "senderRole",
+        "text",
+        "timestampLabel",
+        "createdAt"
+      ]
+    },
+    "RideAlert": {
+      "title": "RideAlert",
+      "description": "Trip status or simulated SOS notification stored under a parent RideRecord.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rideId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestampLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 360
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "SMS & App",
+            "Text Only",
+            "Audio & App",
+            "Simulated SMS & App (Demo)",
+            "Text Only (In-App)",
+            "Audio & App (Demo)",
+            "Simulated SOS (Demo)"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "rideId",
+        "actorUid",
+        "timestampLabel",
+        "title",
+        "detail",
+        "channel",
+        "createdAt"
+      ]
+    },
+    "SharedTripPublic": {
+      "title": "SharedTripPublic",
+      "description": "Minimized, expiring, revocable public trip status projection keyed by high-entropy token.",
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rideId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayRiderName": {
+          "type": "string",
+          "description": "Minimized passenger display name (first name and initial only).",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "corridorLabel": {
+          "type": "string",
+          "description": "General pickup corridor label without exact street/gate notes.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "destinationName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "partnerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "driverFirstName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "vehicleModel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "vehiclePlate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending_partner",
+            "driver_assigned",
+            "en_route",
+            "arrived_kerb",
+            "boarding",
+            "in_transit",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "token",
+        "rideId",
+        "ownerUid",
+        "displayRiderName",
+        "corridorLabel",
+        "destinationName",
+        "partnerName",
+        "driverFirstName",
+        "vehicleModel",
+        "vehiclePlate",
+        "status",
+        "revoked",
+        "expiresAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DriverProfile": {
+      "title": "DriverProfile",
+      "description": "Driver registration, vehicle capability limits, and disability etiquette verification status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "pattern": "^\\+?[0-9\\s\\-]{7,20}$"
+        },
+        "partnerId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "partnerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "licenseNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "psvBadgeNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "vehiclePlate": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24
+        },
+        "vehicleModel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "vehicleColor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "vehicleTypes": {
+          "type": "array",
+          "description": "Bounded list (max 6) of supported accessibility equipment types."
+        },
+        "rampAvailable": {
+          "type": "boolean"
+        },
+        "hydraulicLiftAvailable": {
+          "type": "boolean"
+        },
+        "maxLiftKg": {
+          "type": "number"
+        },
+        "doorWidthCm": {
+          "type": "number"
+        },
+        "strapCount": {
+          "type": "number"
+        },
+        "maxEscortSeats": {
+          "type": "number"
+        },
+        "serviceAnimalOk": {
+          "type": "boolean"
+        },
+        "transferCertified": {
+          "type": "boolean"
+        },
+        "completedModuleIds": {
+          "type": "array",
+          "description": "Bounded list (max 4) of completed disability etiquette module IDs."
+        },
+        "quizScore": {
+          "type": "number"
+        },
+        "quizPassed": {
+          "type": "boolean"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "phone",
+        "partnerId",
+        "partnerName",
+        "licenseNumber",
+        "psvBadgeNumber",
+        "vehiclePlate",
+        "vehicleModel",
+        "vehicleColor",
+        "vehicleTypes",
+        "rampAvailable",
+        "hydraulicLiftAvailable",
+        "maxLiftKg",
+        "doorWidthCm",
+        "strapCount",
+        "maxEscortSeats",
+        "serviceAnimalOk",
+        "transferCertified",
+        "completedModuleIds",
+        "quizScore",
+        "quizPassed",
+        "verified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmployerOrganization": {
+      "title": "EmployerOrganization",
+      "description": "Employer account organization record and headcount configuration for Kenyan 5% quota reporting.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "organizationName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "headquartersCorridor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "totalStaff": {
+          "type": "number"
+        },
+        "nonPassPwdHeadcount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "organizationName",
+        "headquartersCorridor",
+        "totalStaff",
+        "nonPassPwdHeadcount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmployeeCommutePass": {
+      "title": "EmployeeCommutePass",
+      "description": "Employer-managed monthly accessible commute pass strictly isolated from unrelated personal mobility profiles.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "passCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "routeCorridor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "accessNeedTag": {
+          "type": "string",
+          "enum": [
+            "wheelchair_van",
+            "low_step_vehicle",
+            "visual_guidance",
+            "text_only_support",
+            "general_access"
+          ]
+        },
+        "monthlyLimitKes": {
+          "type": "number"
+        },
+        "spentThisMonthKes": {
+          "type": "number"
+        },
+        "tripsThisMonth": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Paused"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "orgOwnerUid",
+        "passCode",
+        "employeeName",
+        "department",
+        "routeCorridor",
+        "accessNeedTag",
+        "monthlyLimitKes",
+        "spentThisMonthKes",
+        "tripsThisMonth",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommutePassCodeLookup": {
+      "title": "CommutePassCodeLookup",
+      "description": "Non-PII commute pass validation projection allowing corporate billing verification by exact pass code without exposing employee identity.",
+      "type": "object",
+      "properties": {
+        "passCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "organizationName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Paused"]
+        },
+        "remainingKes": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "passCode",
+        "orgOwnerUid",
+        "organizationName",
+        "status",
+        "remainingKes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HospitalConsentGrant": {
+      "title": "HospitalConsentGrant",
+      "description": "Explicit patient-issued consent token authorizing a hospital coordinator to attach a specific mobility profile.",
+      "type": "object",
+      "properties": {
+        "consentCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "profileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientDisplayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "mobilityCategory": {
+          "type": "string",
+          "enum": [
+            "wheelchair",
+            "blind_low_vision",
+            "deaf_hard_of_hearing",
+            "neurological_cp",
+            "elderly_temporary"
+          ]
+        },
+        "rampOrLift": {
+          "type": "string",
+          "enum": ["none", "folding_ramp", "hydraulic_lift", "low_step_only"]
+        },
+        "securingStraps": {
+          "type": "boolean"
+        },
+        "wheelchairWidthCm": {
+          "type": "number"
+        },
+        "wheelchairWeightKg": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "revoked"]
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "consentCode",
+        "patientOwnerUid",
+        "profileId",
+        "patientDisplayName",
+        "mobilityCategory",
+        "rampOrLift",
+        "securingStraps",
+        "wheelchairWidthCm",
+        "wheelchairWeightKg",
+        "status",
+        "expiresAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HospitalReferral": {
+      "title": "HospitalReferral",
+      "description": "Consent-authorized clinic transport referral and recurring physiotherapy schedule scoped to the clinic coordinator.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hospitalOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "consentCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "patientProfileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clinicName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "clinicDropOffBay": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "pickupCorridor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "mobilitySummary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "partnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "partnerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "scheduleNote": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "recurringDays": {
+          "type": "array"
+        },
+        "sessionsRemaining": {
+          "type": "number"
+        },
+        "sessionsCompleted": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Paused", "Completed", "Cancelled"]
+        },
+        "linkedRideIds": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "hospitalOwnerUid",
+        "consentCode",
+        "patientName",
+        "patientProfileId",
+        "clinicName",
+        "clinicDropOffBay",
+        "pickupCorridor",
+        "mobilitySummary",
+        "partnerId",
+        "partnerName",
+        "scheduleNote",
+        "recurringDays",
+        "sessionsRemaining",
+        "sessionsCompleted",
+        "status",
+        "linkedRideIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccessiblePlace": {
+      "title": "AccessiblePlace",
+      "description": "Nairobi destination directory entry maintaining three strict verification statuses and separating partner audits from community reports.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "corridor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "verificationState": {
+          "type": "string",
+          "enum": ["confirmed", "reported", "not_confirmed"]
+        },
+        "verifiedBy": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "officialAuditDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "latestReportDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "reportCount": {
+          "type": "number"
+        },
+        "attributes": {
+          "type": "object"
+        },
+        "dropOffPoint": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "corridor",
+        "verificationState",
+        "verifiedBy",
+        "officialAuditDate",
+        "latestReportDate",
+        "reportCount",
+        "attributes",
+        "dropOffPoint",
+        "notes",
+        "updatedAt"
+      ]
+    },
+    "PlaceCommunityReport": {
+      "title": "PlaceCommunityReport",
+      "description": "Immutable community accessibility submission under an AccessiblePlace record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "placeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reportedDate": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "attributes": {
+          "type": "object"
+        },
+        "dropOffNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 360
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "placeId",
+        "reporterUid",
+        "reportedDate",
+        "attributes",
+        "dropOffNote",
+        "comment",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Publicly non-PII user account record keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivateInfo"
+      },
+      "description": "Isolated private contact PII subcollection restricted strictly to the owning user."
+    },
+    "/users/{userId}/trustedContacts/{contactId}": {
+      "schema": {
+        "$ref": "#/entities/TrustedContact"
+      },
+      "description": "User-owned emergency trusted contacts."
+    },
+    "/mobilityProfiles/{profileId}": {
+      "schema": {
+        "$ref": "#/entities/MobilityProfile"
+      },
+      "description": "Passenger mobility profiles readable only by owner, linked rider, or approved caregivers."
+    },
+    "/caregiverLinks/{inviteCode}": {
+      "schema": {
+        "$ref": "#/entities/CaregiverLink"
+      },
+      "description": "Invite-based caregiver-rider consent links supporting request, approval, and revocation."
+    },
+    "/driverProfiles/{driverUid}": {
+      "schema": {
+        "$ref": "#/entities/DriverProfile"
+      },
+      "description": "Driver credentials, vehicle equipment limits, training progress, and verification gate."
+    },
+    "/rides/{rideId}": {
+      "schema": {
+        "$ref": "#/entities/RideRecord"
+      },
+      "description": "Accessible trip records restricted strictly to participants (owner, rider, approved caregivers, assigned/eligible verified partner driver)."
+    },
+    "/rides/{rideId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/RideMessage"
+      },
+      "description": "Written text chat subcollection restricted to authorized ride participants."
+    },
+    "/rides/{rideId}/alerts/{alertId}": {
+      "schema": {
+        "$ref": "#/entities/RideAlert"
+      },
+      "description": "Status, release, and simulated SOS alerts subcollection restricted to authorized ride participants."
+    },
+    "/sharedTrips/{token}": {
+      "schema": {
+        "$ref": "#/entities/SharedTripPublic"
+      },
+      "description": "Minimized, unenumerable, expiring, revocable public trip status cards."
+    },
+    "/employerOrganizations/{orgId}": {
+      "schema": {
+        "$ref": "#/entities/EmployerOrganization"
+      },
+      "description": "Employer organization headcount and 5% quota baseline owned by employer user."
+    },
+    "/employeePasses/{passId}": {
+      "schema": {
+        "$ref": "#/entities/EmployeeCommutePass"
+      },
+      "description": "Employer-scoped monthly commute passes isolated from unrelated rider personal mobility profiles."
+    },
+    "/commutePassCodes/{passCode}": {
+      "schema": {
+        "$ref": "#/entities/CommutePassCodeLookup"
+      },
+      "description": "Non-PII commute pass verification lookup keyed by exact passCode."
+    },
+    "/hospitalConsentGrants/{consentCode}": {
+      "schema": {
+        "$ref": "#/entities/HospitalConsentGrant"
+      },
+      "description": "Patient-issued time-bounded consent tokens granting a hospital access to a specific profile."
+    },
+    "/hospitalReferrals/{referralId}": {
+      "schema": {
+        "$ref": "#/entities/HospitalReferral"
+      },
+      "description": "Hospital clinic transport referrals and recurring physiotherapy schedules owned by hospital coordinator."
+    },
+    "/accessiblePlaces/{placeId}": {
+      "schema": {
+        "$ref": "#/entities/AccessiblePlace"
+      },
+      "description": "Nairobi accessible places directory preserving three distinct verification states."
+    },
+    "/accessiblePlaces/{placeId}/reports/{reportId}": {
+      "schema": {
+        "$ref": "#/entities/PlaceCommunityReport"
+      },
+      "description": "Immutable community accessibility audit reports submitted by signed-in Nia users."
+    }
+  }
+}
