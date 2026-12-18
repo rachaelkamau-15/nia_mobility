@@ -205,27 +205,32 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({
       aria-labelledby="nia-a11y-widget-heading"
     >
       <div
-        className="fixed inset-0 bg-[#15213B]/45 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-[#15213B]/45 dark:bg-black/60 backdrop-blur-[1px]"
         onClick={() => setOpen(false)}
         aria-hidden="true"
       />
 
       <div
         ref={panelRef}
-        className={`relative z-10 h-full overflow-y-auto bg-[#F4F2EC] dark:bg-[#0B1220] text-[#15213B] dark:text-[#F4F2EC] shadow-2xl border-l border-[#15213B]/20 dark:border-slate-700 flex flex-col ${
+        className={`relative z-10 h-full overflow-y-auto bg-[#F6F8F7] dark:bg-[#0B1220] text-[#15213B] dark:text-[#F3F5F4] shadow-2xl border-l border-[#15213B]/15 dark:border-white/10 flex flex-col ${
           oversized ? 'w-full max-w-[440px]' : 'w-full max-w-[360px]'
         }`}
       >
-        {/* Top Nia Gold Header Bar matching Ace's Accessibility Menu (CTRL+U) */}
-        <header className="sticky top-0 z-10 bg-[#FDB913] text-[#15213B] px-4 py-3.5 flex items-center justify-between gap-2 border-b border-[#15213B]/20">
-          <div className="flex items-center gap-2">
-            <Accessibility className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <h2
-              id="nia-a11y-widget-heading"
-              className="font-display text-sm sm:text-base font-bold tracking-tight"
-            >
-              Accessibility Menu (CTRL+U)
-            </h2>
+        {/* Top Header Bar with Nia Teal Accent */}
+        <header className="sticky top-0 z-10 bg-[#15213B] dark:bg-[#0B1220] text-white px-5 py-4 flex items-center justify-between gap-2 border-b border-white/10">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-lg bg-[#0E7C74] text-white flex items-center justify-center shrink-0">
+              <Accessibility className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <div>
+              <h2
+                id="nia-a11y-widget-heading"
+                className="font-display text-sm sm:text-base font-bold tracking-tight leading-tight"
+              >
+                Accessibility Controls
+              </h2>
+              <p className="text-[11px] text-slate-300 font-mono">Ctrl + U</p>
+            </div>
           </div>
           <button
             ref={closeBtnRef}
@@ -235,7 +240,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({
               triggerRef.current?.focus();
             }}
             aria-label="Close Accessibility Menu"
-            className="w-10 h-10 min-w-[44px] min-h-[44px] rounded-full bg-[#15213B]/15 hover:bg-[#15213B]/25 text-[#15213B] flex items-center justify-center transition-colors"
+            className="w-10 h-10 min-w-[44px] min-h-[44px] rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -250,17 +255,30 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({
             onClick={() =>
               onUpdateSettings({ voiceGuideEnabled: !settings.voiceGuideEnabled })
             }
-            className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-between transition-colors border ${
+            className={`w-full min-h-[46px] px-4 py-2.5 rounded-lg font-bold text-xs sm:text-sm flex items-center justify-between transition-colors border ${
               settings.voiceGuideEnabled
                 ? 'bg-[#0E7C74] text-white border-[#0E7C74]'
-                : 'bg-[#FDB913] text-[#15213B] border-[#15213B]/20 hover:bg-[#eab308]'
+                : 'bg-white dark:bg-[#0F172A] text-[#15213B] dark:text-[#F3F5F4] border-[#15213B]/15 dark:border-white/15 hover:border-[#0E7C74]'
             }`}
           >
             <span className="inline-flex items-center gap-2">
-              <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <Volume2
+                className={`w-4 h-4 shrink-0 ${
+                  settings.voiceGuideEnabled
+                    ? 'text-[#FDB913]'
+                    : 'text-[#0E7C74] dark:text-teal-300'
+                }`}
+                aria-hidden="true"
+              />
               <span>Nia Voice Guide (Spoken)</span>
             </span>
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-black/15">
+            <span
+              className={`font-mono text-xs px-2 py-0.5 rounded ${
+                settings.voiceGuideEnabled
+                  ? 'bg-black/20 text-white'
+                  : 'bg-[#EDF3F2] dark:bg-white/10 text-[#15213B] dark:text-slate-200'
+              }`}
+            >
               {settings.voiceGuideEnabled ? 'ON' : 'OFF'}
             </span>
           </button>
@@ -268,7 +286,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({
           {/* Oversized Widget Toggle */}
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-bold text-[#15213B] dark:text-slate-200 inline-flex items-center gap-1.5">
-              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <Maximize2 className="w-3.5 h-3.5 text-[#0E7C74] dark:text-teal-300" aria-hidden="true" />
               <span>Oversized Menu</span>
             </span>
             <button
@@ -277,10 +295,10 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({
               aria-checked={oversized}
               onClick={() => setOversized((v) => !v)}
               aria-label="Toggle oversized accessibility menu"
-              className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-bold border transition-colors ${
+              className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold border transition-colors ${
                 oversized
-                  ? 'bg-[#15213B] text-white border-[#15213B]'
-                  : 'bg-white dark:bg-slate-800 text-[#15213B] dark:text-slate-100 border-slate-400'
+                  ? 'bg-[#0E7C74] text-white border-[#0E7C74]'
+                  : 'bg-white dark:bg-[#0F172A] text-[#15213B] dark:text-slate-100 border-[#15213B]/20 dark:border-white/20 hover:border-[#0E7C74]'
               }`}
             >
               {oversized ? 'Expanded' : 'Compact'}
@@ -299,15 +317,15 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({
                   onClick={tile.onToggle}
                   className={`p-3.5 min-h-[86px] rounded-xl border flex flex-col items-center justify-center gap-2 text-center transition-colors ${
                     tile.active
-                      ? 'bg-[#15213B] dark:bg-[#0E7C74] text-white border-[#15213B] dark:border-teal-400 shadow-xs'
-                      : 'bg-white dark:bg-[#131D31] text-[#15213B] dark:text-[#F4F2EC] border-slate-300 dark:border-slate-700 hover:border-[#0E7C74]'
+                      ? 'bg-[#0E7C74] text-white border-[#0E7C74]'
+                      : 'bg-white dark:bg-[#0F172A] text-[#15213B] dark:text-[#F3F5F4] border-[#15213B]/12 dark:border-white/12 hover:border-[#0E7C74]'
                   }`}
                 >
                   <Icon
                     className={`w-5 h-5 shrink-0 ${
                       tile.active
                         ? 'text-[#FDB913]'
-                        : 'text-[#15213B] dark:text-teal-300'
+                        : 'text-[#0E7C74] dark:text-teal-300'
                     }`}
                     aria-hidden="true"
                   />
@@ -327,16 +345,16 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({
           <button
             type="button"
             onClick={onResetSettings}
-            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FDB913] hover:bg-[#eab308] text-[#15213B] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-xs"
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-white dark:bg-[#0F172A] hover:bg-[#EDF3F2] dark:hover:bg-white/10 text-[#15213B] dark:text-[#F3F5F4] border border-[#15213B]/20 dark:border-white/20 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
           >
             <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Reset All Accessibility Settings</span>
+            <span>Reset All Settings</span>
           </button>
         </div>
 
-        <footer className="px-4 py-3 border-t border-slate-300 dark:border-slate-800 bg-white dark:bg-[#131D31] flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+        <footer className="px-5 py-3 border-t border-[#15213B]/10 dark:border-white/10 bg-[#F6F8F7] dark:bg-[#0B1220] flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
           <span>Nia Inclusive Controls</span>
-          <span className="font-mono">{activeCount} active</span>
+          <span className="font-mono tabular-nums">{activeCount} active</span>
         </footer>
       </div>
     </div>
@@ -352,13 +370,13 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({
           activeCount > 0 ? `, ${activeCount} active` : ''
         }`}
         title="Accessibility Tools (Ctrl+U)"
-        className={`relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#FDB913] text-[#15213B] border-2 border-[#15213B] hover:bg-[#eab308] flex items-center justify-center transition-colors shrink-0 shadow-xs ${buttonClassName}`}
+        className={`relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-[#15213B] dark:bg-[#0F172A] border border-[#15213B] dark:border-white/15 text-white hover:bg-[#0E7C74] hover:border-[#0E7C74] flex items-center justify-center transition-colors shrink-0 ${buttonClassName}`}
       >
         <Accessibility className="w-5 h-5" aria-hidden="true" />
         {activeCount > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0E7C74] text-white font-mono text-[10px] font-bold flex items-center justify-center"
+            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#FDB913] text-[#15213B] font-mono text-[10px] font-extrabold flex items-center justify-center"
           >
             {activeCount}
           </span>
